@@ -1,0 +1,8 @@
+.next
+node_modules
+.env
+.env.local
+dev.db
+dev.db-journal
+dev.db-shm
+dev.db-wal

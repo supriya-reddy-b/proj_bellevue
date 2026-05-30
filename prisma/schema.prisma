@@ -1,0 +1,159 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum CandidateStatus {
+  INVITED
+  OFFER_SENT
+  ACTIVE
+  CLOSED
+}
+
+enum MessageRole {
+  CANDIDATE
+  ASSISTANT
+  HR
+  SYSTEM
+}
+
+enum EscalationStatus {
+  OPEN
+  RESOLVED
+}
+
+enum Classification {
+  GREEN
+  YELLOW
+  RED
+}
+
+enum DocumentScope {
+  COMMON
+  CANDIDATE
+}
+
+model Candidate {
+  id                  String                 @id @default(cuid())
+  slug                String                 @unique
+  name                String
+  email               String                 @unique
+  role                String
+  status              CandidateStatus        @default(INVITED)
+  location            String?
+  recruiterName       String?
+  offerStatusLabel    String?
+  boxFolderId         String?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+  conversations       Conversation[]
+  escalations         Escalation[]
+  activities          CandidateActivity[]
+  intelligence        CandidateIntelligence?
+  documents           DocumentReference[]
+  otpChallenges       OtpChallenge[]
+  sessions            CandidateSession[]
+  auditLogs           AuditLog[]
+}
+
+model Conversation {
+  id          String    @id @default(cuid())
+  candidateId String
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  messages    Message[]
+}
+
+model Message {
+  id               String         @id @default(cuid())
+  conversationId   String
+  role             MessageRole
+  content          String
+  classification   Classification?
+  confidence       Float?
+  createdAt        DateTime       @default(now())
+  conversation     Conversation   @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  auditLogs        AuditLog[]
+}
+
+model Escalation {
+  id                 String           @id @default(cuid())
+  candidateId        String
+  question           String
+  category           String
+  priority           String
+  status             EscalationStatus @default(OPEN)
+  suggestedResponse  String?
+  createdAt          DateTime         @default(now())
+  resolvedAt         DateTime?
+  candidate          Candidate        @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+}
+
+model CandidateActivity {
+  id          String    @id @default(cuid())
+  candidateId String
+  type        String
+  detail      String
+  createdAt   DateTime  @default(now())
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+}
+
+model CandidateIntelligence {
+  id                    String    @id @default(cuid())
+  candidateId           String    @unique
+  interestsJson         String
+  recentSignalsJson     String
+  talkingPointsJson     String
+  generatedAt           DateTime  @default(now())
+  candidate             Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+}
+
+model DocumentReference {
+  id             String        @id @default(cuid())
+  candidateId    String?
+  scope          DocumentScope
+  name           String
+  boxFileId      String?
+  boxSharedUrl   String?
+  uploadedAt     DateTime      @default(now())
+  summary        String?
+  candidate      Candidate?    @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id                 String    @id @default(cuid())
+  candidateId        String
+  messageId          String?
+  question           String
+  classification     Classification
+  retrievedDocsJson  String
+  confidence         Float?
+  escalated          Boolean   @default(false)
+  createdAt          DateTime  @default(now())
+  candidate          Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+  message            Message?  @relation(fields: [messageId], references: [id], onDelete: SetNull)
+}
+
+model OtpChallenge {
+  id          String    @id @default(cuid())
+  candidateId String
+  codeHash    String
+  expiresAt   DateTime
+  createdAt   DateTime  @default(now())
+  consumedAt  DateTime?
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+}
+
+model CandidateSession {
+  id          String    @id @default(cuid())
+  candidateId String
+  tokenHash   String    @unique
+  expiresAt   DateTime
+  createdAt   DateTime  @default(now())
+  candidate   Candidate @relation(fields: [candidateId], references: [id], onDelete: Cascade)
+}
